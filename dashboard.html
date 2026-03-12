@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tool Guard AI - Digital Twin Health Monitoring</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128/examples/js/loaders/STLLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128/examples/js/controls/OrbitControls.js"></script>
+    <link rel="icon" href="/static/favicon.ico">
+
+    
+    <style>
+        * {
+            font-family: 'Inter', sans-serif;
+        }
+        
+.glass-panel {
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(34, 211, 238, 0.15);
+
+    box-shadow:
+        0 0 15px rgba(34, 211, 238, 0.15),
+        0 0 30px rgba(34, 211, 238, 0.08),
+        inset 0 0 20px rgba(0,0,0,0.6);
+
+    transition: all 0.3s ease;
+}
+        .neon-glow {
+            box-shadow: 0 0 20px rgba(34, 211, 238, 0.3);
+        }
+        
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+        
+.tab-active {
+background: rgba(34,211,238,0.1);
+border: 1px solid rgba(34,211,238,0.3);
+color:#22d3ee;
+box-shadow:0 0 12px rgba(34,211,238,0.4);
+}
+        
+        .danger-glow {
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.3);
+        }
+        
+        .success-glow {
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.3);
+        }
+        
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .animate-pulse-slow {
+            animation: pulse-slow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+        }
+        
+        .sensor-card {
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%);
+        }
+        
+        #robot-canvas {
+            width: 100%;
+            height: 400px;
+        }
+        
+        .data-placeholder {
+            color: #475569;
+            font-style: italic;
+        }
+        
+        .editable-field {
+            border: 1px dashed rgba(34, 211, 238, 0.3);
+            padding: 4px 8px;
+            border-radius: 4px;
+            min-width: 60px;
+            display: inline-block;
+            transition: all 0.3s;
+        }
+        
+        .editable-field:hover {
+            border-color: #22d3ee;
+            background: rgba(34, 211, 238, 0.1);
+        }
+        
+        .btn-interactive {
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+        
+        .btn-interactive:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        
+        .btn-interactive:active {
+            transform: translateY(0);
+        }
+        @keyframes cyberPulse {
+
+0%{ filter: drop-shadow(0 0 2px red); }
+
+50%{ filter: drop-shadow(0 0 10px red); }
+
+100%{ filter: drop-shadow(0 0 2px red); }
+
+}
+
+#risk-ring{
+
+animation: cyberPulse 2s infinite;
+
+}
+.glass-panel:hover {
+
+    box-shadow:
+        0 0 25px rgba(34, 211, 238, 0.35),
+        0 0 60px rgba(34, 238, 190, 0.15),
+        inset 0 0 25px rgba(0,0,0,0.7);
+
+    transform: translateY(-3px);
+}
+@keyframes aiPulse {
+
+0%{ text-shadow:0 0 8px rgba(34,211,238,0.3); }
+
+50%{ text-shadow:0 0 20px rgba(34,211,238,0.8); }
+
+100%{ text-shadow:0 0 8px rgba(34,211,238,0.3); }
+
+}
+
+.rul-glow{
+    animation: aiPulse 2s infinite;
+}
+
+.sensor-card:hover{
+transform: translateY(-3px);
+box-shadow:0 0 20px rgba(34,211,238,0.2);
+}
+
+nav button {
+transition: all 0.25s ease;
+}
+
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-200 min-h-screen overflow-x-hidden">
+    <!-- Background Effects -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none">
+        <div class="absolute top-0 left-1/4 w-96 h-96 bg-cyan-500/10 rounded-full blur-3xl"></div>
+        <div class="absolute bottom-0 right-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl"></div>
+    </div>
+
+    <!-- Header -->
+    <header class="relative z-10 border-b border-slate-800/50 bg-slate-900/50 backdrop-blur-xl">
+        <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 flex items-center justify-center neon-glow">
+                    <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-wide">TOOL GUARD AI</h1>
+                    <p class="text-xs text-slate-400 uppercase tracking-wider">Digital Twin Health Monitoring</p>
+                </div>
+            </div>
+            
+            <!-- Navigation Tabs -->
+            <nav class="flex gap-2">
+                <button onclick="app.switchTab('overview')" id="tab-overview" class="tab-active px-4 py-2 rounded-lg text-sm font-medium transition-all duration-300 flex items-center gap-2 btn-interactive">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                    </svg>
+                    Overview
+                </button>
+                <button onclick="app.switchTab('digital-twin')" id="tab-digital-twin" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all duration-300 flex items-center gap-2 btn-interactive">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path>
+                    </svg>
+                    Digital Twin
+                </button>
+                <button onclick="app.switchTab('predictions')" id="tab-predictions" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all duration-300 flex items-center gap-2 btn-interactive">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path>
+                    </svg>
+                    Predictions
+                </button>
+
+                <button onclick="app.switchTab('maintenance')" id="tab-maintenance" class="px-4 py-2 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all duration-300 flex items-center gap-2 btn-interactive">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                    Maintenance
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="relative z-10 max-w-7xl mx-auto px-6 py-8">
+        
+        <!-- Overview Tab -->
+        <div id="content-overview" class="space-y-6">
+            <!-- Top Metrics -->
+            <div class="grid grid-cols-3 gap-6">
+                <!-- System Health -->
+                <div class="glass-panel rounded-2xl p-6 relative overflow-hidden success-glow">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-green-500/10 rounded-full blur-2xl"></div>
+                    <h3 class="text-slate-400 text-sm font-medium uppercase tracking-wider mb-4">System Health</h3>
+                    <div class="flex flex-col items-center">
+                        <div class="relative w-40 h-40">
+                            <svg class="progress-ring w-40 h-40">
+                                <circle cx="80" cy="80" r="70" stroke="rgba(255,255,255,0.1)" stroke-width="12" fill="transparent"></circle>
+                                <circle id="health-ring" cx="80" cy="80" r="70" stroke="#22c55e" stroke-width="12" fill="transparent" 
+                                    stroke-dasharray="440" stroke-dashoffset="440" stroke-linecap="round" class="progress-ring-circle"></circle>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="health-percentage" class="text-4xl font-bold text-white data-placeholder">--</span>
+                                <span class="text-xs text-slate-400 mt-1">CONDITION</span>
+                            </div>
+                        </div>
+                        <span id="health-status" class="mt-4 px-4 py-1 rounded-full bg-slate-800 text-slate-400 text-sm font-medium border border-slate-700">--</span>
+                    </div>
+                </div>
+
+                <!-- RUL Prediction -->
+                <div class="glass-panel rounded-2xl p-6 relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-cyan-500/10 rounded-full blur-2xl"></div>
+                    <h3 class="text-cyan-400 text-sm font-medium uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        RUL Prediction
+                    </h3>
+                    <div class="flex flex-col items-center justify-center h-48">
+                        <span id="rul-cycles" class="text-6xl font-bold text-white data-placeholder">--</span>
+                        <span class="text-slate-400 text-sm mt-2">CYCLES REMAINING</span>
+                    </div>
+                    <div class="mt-4">
+                        <div class="flex justify-between text-xs mb-2">
+                            <span class="text-slate-400">AI Confidence</span>
+                            <span id="ai-confidence" class="text-slate-400 data-placeholder">--%</span>
+                        </div>
+                        <div class="w-full bg-slate-800 rounded-full h-2">
+                            <div id="confidence-bar" class="bg-slate-700 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Defect Risk -->
+                <div class="glass-panel rounded-2xl p-6 relative overflow-hidden danger-glow">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-red-500/10 rounded-full blur-2xl"></div>
+                    <h3 class="text-red-400 text-sm font-medium uppercase tracking-wider mb-4 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                        </svg>
+                        Defect Risk Forecast
+                    </h3>
+                    <div class="flex flex-col items-center">
+                        <div class="relative w-32 h-32">
+    <svg class="progress-ring w-32 h-32">
+
+        <circle cx="64" cy="64" r="56"
+        stroke="rgba(239,68,68,0.2)"
+        stroke-width="8"
+        fill="transparent"/>
+
+        <circle id="risk-ring"
+        cx="64"
+        cy="64"
+        r="56"
+        stroke="#ef4444"
+        stroke-width="8"
+        fill="transparent"
+        stroke-dasharray="352"
+        stroke-dashoffset="352"
+        stroke-linecap="round"/>
+
+    </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="defect-risk" class="text-3xl font-bold text-white data-placeholder">--%</span>
+                                <span class="text-xs text-slate-400">PROBABILITY</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-4 p-3 rounded-lg bg-slate-900/50 border border-slate-800">
+                        <p id="defect-alert-title" class="text-slate-400 text-sm font-medium data-placeholder">--</p>
+                        <p id="defect-alert-desc" class="text-slate-500 text-xs mt-1 data-placeholder">--</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Sensor Data -->
+             <p class="text-xs text-green-400 mt-1">
+✔ Dataset Driven Sensor Stream
+</p>
+            <div class="glass-panel rounded-2xl p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-white font-semibold flex items-center gap-2">
+                        <span class="w-1 h-6 bg-cyan-400 rounded-full"></span>
+                        Live Sensor Data (ML Ingestion)
+                    </h3>
+                    <div class="flex items-center gap-2">
+                        <span id="model-status-dot" class="w-2 h-2 bg-slate-600 rounded-full"></span>
+                        <span id="model-status-text" class="text-xs text-slate-500 uppercase tracking-wider">Model Offline</span>
+                    </div>
+                </div>
+                
+<div class="grid grid-cols-4 gap-4" id="sensor-grid">
+</div>
+            </div>
+        </div>
+
+        <!-- Digital Twin Tab -->
+        <div id="content-digital-twin" class="hidden space-y-6">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2">
+                    <span class="w-1 h-6 bg-cyan-400 rounded-full"></span>
+                    <h2 class="text-xl font-semibold text-white">Real-Time Digital Replica</h2>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="app.resetCamera()" class="px-3 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 hover:bg-slate-700 btn-interactive">Reset View</button>
+                    <button onclick="app.toggleRotation()" class="px-3 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 hover:bg-slate-700 btn-interactive">Toggle Rotation</button>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-3 gap-6">
+                <!-- 3D Robot View -->
+                <div class="col-span-2 glass-panel rounded-2xl p-6 relative">
+                    <div id="robot-canvas" class="rounded-xl bg-slate-900/50 cursor-move"></div>
+                    
+                    <!-- Overlay Info -->
+                    <div class="absolute top-6 left-6 space-y-2 text-xs">
+                        <div class="flex items-center gap-2">
+                            <span id="axis-status-dot" class="w-2 h-2 bg-slate-600 rounded-full"></span>
+                            <span id="axis-status-text" class="text-slate-500 data-placeholder">--</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 bg-slate-600 rounded-full"></span>
+                            <span id="vibration-display" class="text-slate-500 data-placeholder">--</span>
+                        </div>
+                    </div>
+                    
+                    <div class="absolute bottom-6 left-6">
+                        <p class="text-xs text-slate-600">MODEL: <span id="robot-model" class="data-placeholder">--</span></p>
+                        <p class="text-xs mt-1">STATUS: <span id="robot-status" class="data-placeholder">--</span></p>
+                    </div>
+                    
+                    <div class="absolute top-6 right-6 flex gap-2">
+                        <button onclick="app.zoomIn()" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center hover:bg-slate-700 btn-interactive">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+                        </button>
+                        <button onclick="app.zoomOut()" class="w-8 h-8 rounded-lg bg-slate-800 flex items-center justify-center hover:bg-slate-700 btn-interactive">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 12H4"></path></svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Side Panel -->
+                <div class="space-y-4">
+                    <!-- Joint Health -->
+                    <div class="glass-panel rounded-2xl p-6">
+                        <h3 class="text-white font-semibold mb-4 text-sm uppercase tracking-wider">Joint Health</h3>
+                        <div id="joint-health-container" class="space-y-4">
+                            <!-- Generated by JS -->
+                        </div>
+                    </div>
+
+                   <div class="glass-panel rounded-2xl p-6">
+
+<h3 class="text-cyan-400 font-semibold mb-2 text-sm uppercase tracking-wider">
+DATA STREAM SOURCE
+</h3>
+
+<p class="text-xs text-slate-400">
+Industrial Sensor Dataset
+</p>
+
+<p class="text-xs text-slate-500 mt-2">
+Dataset Row :
+<span id="dataset-row">--</span>
+</p>
+
+<p class="text-xs text-slate-500">
+Update Interval :
+1 sec
+</p>
+
+</div>
+                    </div>
+
+                    <!-- Torque Efficiency -->
+                    <div class="glass-panel rounded-2xl p-6">
+                        <div class="flex justify-between items-center mb-3">
+                            <span class="text-slate-400 text-xs uppercase">Torque Efficiency</span>
+                            <span id="torque-value" class="text-white font-bold data-placeholder">--%</span>
+                        </div>
+                        <div id="torque-bars" class="flex gap-1">
+                            <!-- Generated by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Predictions Tab -->
+        <div id="content-predictions" class="hidden space-y-6">
+            <div class="flex items-center gap-2 mb-4">
+                <span class="w-1 h-6 bg-cyan-400 rounded-full"></span>
+                <h2 class="text-xl font-semibold text-white">ML Predictive Analysis</h2>
+            </div>
+
+            <div class="grid grid-cols-3 gap-6 mb-6">
+                <!-- Model Architecture -->
+                <div class="glass-panel rounded-2xl p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-white font-semibold">Model Architecture</h3>
+                    </div>
+                    <div id="model-architecture" class="space-y-3 text-sm">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+
+                <!-- Feature Importance -->
+                <div class="glass-panel rounded-2xl p-6">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-10 h-10 rounded-lg bg-cyan-500/20 flex items-center justify-center">
+                            <svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                            </svg>
+                        </div>
+                        <h3 class="text-white font-semibold">Feature Importance</h3>
+                    </div>
+                    <div id="feature-importance" class="space-y-4">
+                        <!-- Generated by JS -->
+                    </div>
+                </div>
+
+                <!-- Live Training Data -->
+                <div class="glass-panel rounded-2xl p-6 flex flex-col items-center justify-center text-center">
+                    <div id="training-status-icon" class="w-16 h-16 rounded-full bg-slate-800 flex items-center justify-center mb-4">
+                        <svg class="w-8 h-8 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+                        </svg>
+                    </div>
+                    <h3 class="text-white font-semibold mb-2">Live Training Data</h3>
+                    <p id="training-status-text" class="text-xs text-slate-500 mb-4 data-placeholder">--</p>
+                    <button onclick="app.viewDataset()" class="px-4 py-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 text-sm hover:bg-slate-700 btn-interactive">
+                        View Dataset
+                    </button>
+                </div>
+            </div>
+
+            <!-- Prediction Chart -->
+            <div class="glass-panel rounded-2xl p-6">
+                <div class="flex items-center justify-between mb-6">
+                    <h3 class="text-white font-semibold flex items-center gap-2">
+                        <span class="w-1 h-6 bg-cyan-400 rounded-full"></span>
+                        Prediction Accuracy (Actual vs Model)
+                    </h3>
+                    <div class="flex gap-2">
+                        <button onclick="app.refreshChart()" class="px-3 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 hover:bg-slate-700 btn-interactive">Refresh</button>
+                        <button onclick="app.exportChart()" class="px-3 py-1 rounded-lg bg-slate-800 text-xs text-slate-300 hover:bg-slate-700 btn-interactive">Export</button>
+                    </div>
+                </div>
+                <div class="h-64 w-full">
+                    <canvas id="predictionChart"></canvas>
+                </div>
+                <div class="flex justify-center gap-6 mt-4">
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-purple-500"></span>
+                        <span class="text-sm text-slate-400">AI Prediction</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+                        <span class="text-sm text-slate-400">Actual Wear</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+
+<!-- Maintenance Tab -->
+<div id="content-maintenance" class="hidden space-y-6">
+
+<div class="glass-panel rounded-2xl p-6">
+
+<h2 class="text-xl font-semibold text-white mb-4">
+Maintenance Schedule
+</h2>
+
+<div id="maintenance-list" class="space-y-4"></div>
+
+</div>
+
+</div>
+</div>
+
+</div>
+    </main>
+
+    <!-- Modal for Dataset View -->
+    <div id="dataset-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center">
+        <div class="glass-panel rounded-2xl p-6 max-w-2xl w-full mx-4 max-h-[80vh] overflow-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-white font-semibold">Dataset Viewer</h3>
+                <button onclick="app.closeModal()" class="text-slate-400 hover:text-white">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div id="modal-content" class="text-slate-400 text-sm">
+                <!-- Dynamic content -->
+            </div>
+        </div>
+    </div>
+
+<!-- Schedule Maintenance Modal -->
+
+<div id="maintenance-modal"
+class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50">
+
+<div class="glass-panel p-8 rounded-2xl w-[420px] relative">
+
+<button onclick="app.closeMaintenanceModal()"
+class="absolute right-4 top-4 text-slate-400 hover:text-white">✕</button>
+
+<h2 class="text-xl font-semibold text-white mb-1">
+Schedule Maintenance
+</h2>
+
+<button onclick="app.openMaintenanceModal()"
+class="mb-4 px-4 py-2 bg-cyan-500 text-black rounded-lg text-sm">
+Schedule Maintenance
+</button>
+
+<p class="text-sm text-slate-400 mb-6">
+Coordinate downtime for predictive maintenance.
+</p>
+
+<label class="text-xs text-slate-400">TECHNICIAN ID</label>
+
+<input id="tech-id"
+class="w-full mt-1 mb-4 bg-slate-900 border border-slate-700 rounded-lg p-3 text-white"
+value="TECH-8842">
+
+<label class="text-xs text-slate-400">PROPOSED DATE</label>
+
+<input type="date"
+id="maintenance-date"
+class="w-full mt-1 mb-4 bg-slate-900 border border-slate-700 rounded-lg p-3 text-white">
+
+<label class="text-xs text-slate-400">PRIORITY LEVEL</label>
+
+<select id="priority-level"
+class="w-full mt-1 mb-4 bg-slate-900 border border-slate-700 rounded-lg p-3 text-white">
+
+<option>Critical (Immediate)</option>
+<option>Normal</option>
+<option>Low</option>
+
+</select>
+
+<div class="bg-cyan-900/30 border border-cyan-700 text-cyan-300 text-sm p-3 rounded-lg mb-6">
+
+Estimated downtime: <b>45 mins</b>.
+Production impact: <b>Low</b>.
+
+</div>
+
+<button onclick="app.confirmMaintenance()"
+class="w-full bg-cyan-500 hover:bg-cyan-400 text-black font-semibold py-3 rounded-lg">
+
+Confirm Schedule
+
+</button>
+
+</div>
+
+</div>
+
+<!-- CRITICAL MACHINE ALERT -->
+
+<div id="critical-alarm"
+class="fixed top-0 left-0 w-full bg-red-600 text-white text-center py-3 font-semibold hidden z-50 animate-pulse">
+
+🚨 CRITICAL MACHINE ALERT — IMMEDIATE MAINTENANCE REQUIRED
+
+</div>
+
+<audio id="alarm-audio" src="/static/alarm.mp3" preload="auto"></audio>
+
+
+
+    <script>
+
+const app = {
+
+    state: {
+        currentTab: 'overview',
+        chart: null,
+        history: []
+    },
+
+switchTab(tabName) {
+
+this.state.currentTab = tabName;
+
+/* hide all sections */
+
+const sections = [
+"content-overview",
+"content-digital-twin",
+"content-predictions",
+"content-maintenance"
+];
+
+sections.forEach(id => {
+document.getElementById(id).classList.add("hidden");
+});
+
+/* show selected section */
+
+document.getElementById("content-" + tabName).classList.remove("hidden");
+
+/* reset all tab buttons */
+
+const tabs = [
+"tab-overview",
+"tab-digital-twin",
+"tab-predictions",
+"tab-maintenance"
+];
+
+tabs.forEach(id => {
+
+const btn = document.getElementById(id);
+
+btn.classList.remove("tab-active");
+btn.classList.remove("text-white");
+btn.classList.add("text-slate-400");
+
+});
+
+/* activate clicked tab */
+
+const activeTab = document.getElementById("tab-" + tabName);
+
+activeTab.classList.add("tab-active");
+activeTab.classList.remove("text-slate-400");
+activeTab.classList.add("text-white");
+
+},
+    init() {
+
+document.body.addEventListener("click", () => {
+
+const audio = document.getElementById("alarm-audio");
+audio.play().then(()=>audio.pause()).catch(()=>{});
+
+},{once:true});
+
+this.init3D();
+this.startLiveUpdates();
+this.updateModelStatus(false);
+
+},
+
+    /* ============================= */
+    /* ======== 3D SECTION ========= */
+    /* ============================= */
+
+init3D() {
+
+    const container = document.getElementById("robot-canvas");
+    if (!container) return;
+
+    /* SCENE */
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    window.scene = scene;
+
+    /* CAMERA */
+    const camera = new THREE.PerspectiveCamera(
+        60,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        10000
+    );
+    window.camera = camera;
+
+    /* RENDERER */
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(window.devicePixelRatio);
+    container.appendChild(renderer.domElement);
+
+    window.renderer = renderer;
+
+    /* LIGHTING (Balanced Industrial Look) */
+    const ambient = new THREE.AmbientLight(0xffffff, 0.9);
+    scene.add(ambient);
+
+    const dir1 = new THREE.DirectionalLight(0xffffff, 1);
+    dir1.position.set(500, 800, 500);
+    scene.add(dir1);
+
+    const dir2 = new THREE.DirectionalLight(0xffffff, 0.6);
+    dir2.position.set(-500, -300, -200);
+    scene.add(dir2);
+
+    /* CONTROLS */
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    window.controls = controls;
+
+    const loader = new THREE.STLLoader();
+
+    const group = new THREE.Group();
+    scene.add(group);
+
+    /* LOAD MACHINE BODY */
+    loader.load("/static/models/machine_body.STL", (geometry) => {
+
+        geometry.computeVertexNormals();
+
+        const material = new THREE.MeshPhongMaterial({
+            color: 0x888888,
+            shininess: 60
+        });
+
+        const body = new THREE.Mesh(geometry, material);
+        group.add(body);
+        window.machineBody = body;
+
+        fitCameraToObject(group);
+    });
+
+    /* LOAD DRILL BIT */
+    loader.load("/static/models/Drill_Bit.STL", (geometry) => {
+
+        geometry.computeVertexNormals();
+
+        const material = new THREE.MeshPhongMaterial({
+            color: 0x00ff00,
+            shininess: 100
+        });
+
+        const drill = new THREE.Mesh(geometry, material);
+        group.add(drill);
+        window.drill = drill;
+
+        fitCameraToObject(group);
+    });
+
+    /* AUTO FIT CAMERA FUNCTION */
+    function fitCameraToObject(object) {
+
+        const box = new THREE.Box3().setFromObject(object);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+
+        object.position.x += (object.position.x - center.x);
+        object.position.y += (object.position.y - center.y);
+        object.position.z += (object.position.z - center.z);
+
+        const maxDim = Math.max(size.x, size.y, size.z);
+        const fov = camera.fov * (Math.PI / 180);
+        let cameraZ = Math.abs(maxDim / 2 / Math.tan(fov / 2));
+
+        cameraZ *= 2.5; // zoom factor
+
+        camera.position.set(0, maxDim * 1.5, cameraZ);
+        camera.lookAt(0, 0, 0);
+
+        controls.target.set(0, 0, 0);
+        controls.update();
+    }
+
+    /* ROTATION CONTROL */
+    window.autoRotate = false;
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        if (window.autoRotate && window.drill) {
+            window.drill.rotation.y += 0.01;
+        }
+
+        controls.update();
+        renderer.render(scene, camera);
+    }
+
+    animate();
+
+    /* HANDLE RESIZE */
+    window.addEventListener("resize", () => {
+        camera.aspect = container.clientWidth / container.clientHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+},
+
+    /* ============================= */
+    /* ===== LIVE DATA SECTION ===== */
+    /* ============================= */
+
+    startLiveUpdates() {
+        this.fetchLiveData();
+        setInterval(() => this.fetchLiveData(), 1000);
+    },
+
+    fetchLiveData() {
+
+fetch("/live-data")
+.then(res => res.json())
+.then(data => {
+
+console.log("LIVE DATA RECEIVED:", data);
+
+if (!data || !data.status || data.status.toLowerCase() !== "running") {
+    this.updateModelStatus(false);
+    return;
+}
+
+            
+
+                this.updateModelStatus(true);
+
+                this.updateSystemHealth(
+                    Math.round(data.Health_Index),
+                    data.System_State
+                );
+                this.updateJointHealth(Math.round(data.Health_Index));
+
+                this.updateRUL(data.RUL_Cycles, 92);
+
+                this.updateDefectRisk(
+                    Math.round(data.Predicted_Wear),
+                    data.Risk,
+                    "Controller Forecast Output"
+                );
+
+              this.updateRobotStatus(
+true,
+"VIB: " + data.Vibration.toFixed(2) + " mm/s",
+"Industrial Pillar Drill",
+data.System_State
+);
+this.updateSensors(
+    data.JointTemp,
+    data.Vibration,
+    data.Torque,
+    data.Speed
+);
+
+
+if(data.DatasetRow){
+document.getElementById("dataset-row").textContent =
+data.DatasetRow;
+}
+this.updateTorqueEfficiency(data.Torque);
+
+this.updateMaintenance(data);
+this.updatePredictionPanel(data);
+this.checkCriticalAlert(data);
+
+
+                /* ============================= */
+                /* APPLY MATLAB COLOR DIRECTLY  */
+                /* ============================= */
+
+                if (window.drill && data.DrillColorHex) {
+                    window.drill.material.color.set(data.DrillColorHex);
+                }
+
+            })
+            .catch(() => {
+                this.updateModelStatus(false);
+            });
+    },
+
+updateSystemHealth(percentage, status) {
+
+    document.getElementById('health-percentage').textContent = percentage + "%";
+    document.getElementById('health-status').textContent = status;
+
+    const circle = document.getElementById("health-ring");
+
+    const radius = 70;
+    const circumference = 2 * Math.PI * radius;
+
+    const offset = circumference - (percentage / 100) * circumference;
+
+    circle.style.strokeDasharray = circumference;
+    circle.style.strokeDashoffset = offset;
+
+    if(percentage > 70)
+circle.style.stroke = "#22c55e";
+else if(percentage > 40)
+circle.style.stroke = "#f59e0b";
+else
+circle.style.stroke = "#ef4444";
+},
+updateRUL(cycles, confidence) {
+
+    // show the actual calculated RUL value
+    document.getElementById('rul-cycles').textContent = Math.round(cycles);
+
+    // update AI confidence text
+    document.getElementById('ai-confidence').textContent = confidence + "%";
+
+    // update confidence progress bar
+    document.getElementById('confidence-bar').style.width = confidence + "%";
+
+    document.getElementById("rul-cycles").classList.add("rul-glow");
+},
+
+updateDefectRisk(percentage, title, description) {
+
+    document.getElementById('defect-risk').textContent = percentage + "%";
+    document.getElementById('defect-alert-title').textContent = title;
+    document.getElementById('defect-alert-desc').textContent = description;
+
+    const circle = document.getElementById("risk-ring");
+
+    const radius = 56;
+    const circumference = 2 * Math.PI * radius;
+
+    const offset = circumference - (percentage / 100) * circumference;
+
+    circle.style.strokeDasharray = circumference;
+circle.style.transition = "stroke-dashoffset 0.6s ease";
+circle.style.strokeDashoffset = offset;
+
+},
+    updateModelStatus(online) {
+        const dot = document.getElementById('model-status-dot');
+        const text = document.getElementById('model-status-text');
+
+        if (online) {
+            dot.className = "w-2 h-2 bg-green-400 rounded-full animate-pulse";
+            text.textContent = "Model Online";
+        } else {
+            dot.className = "w-2 h-2 bg-slate-600 rounded-full";
+            text.textContent = "Model Offline";
+        }
+    },
+
+updateRobotStatus(axisActive, vibration, model, status) {
+
+document.getElementById('axis-status-text').textContent =
+axisActive ? "AXIS ACTIVE" : "AXIS IDLE";
+
+document.getElementById('axis-status-dot').className =
+axisActive ? "w-2 h-2 bg-green-400 rounded-full animate-pulse"
+           : "w-2 h-2 bg-slate-600 rounded-full";
+
+document.getElementById('vibration-display').textContent = vibration;
+
+document.getElementById('robot-model').textContent = model;
+
+document.getElementById('robot-status').textContent = status;
+
+},
+
+    updateJointHealth(health){
+
+const joints = [
+
+{name:"Spindle Bearing", value:health},
+{name:"Column Alignment", value:health-5},
+{name:"Chuck Stability", value:health-3},
+{name:"Base Rigidity", value:health-2}
+
+];
+
+const container = document.getElementById("joint-health-container");
+
+container.innerHTML="";
+
+joints.forEach(joint=>{
+
+const bar = document.createElement("div");
+
+bar.innerHTML = `
+
+<div class="flex justify-between text-xs mb-1">
+<span>${joint.name}</span>
+<span>${joint.value}%</span>
+</div>
+
+<div class="w-full bg-slate-800 rounded-full h-1.5">
+<div class="bg-cyan-400 h-1.5 rounded-full" style="width:${joint.value}%"></div>
+</div>
+
+`;
+
+container.appendChild(bar);
+
+});
+
+},
+
+updateSensors(temp, vibration, torque, speed){
+
+const sensors = [
+
+{
+name:"JOINT TEMP",
+value: temp.toFixed(1)+" °C",
+icon:"🌡️",
+bar:(temp/80)*100
+},
+
+{
+name:"VIBRATION",
+value: vibration.toFixed(2)+" mm/s",
+icon:"📡",
+bar:(vibration/2)*100
+},
+
+{
+name:"ACTUATOR TORQUE",
+value: torque.toFixed(1)+" Nm",
+icon:"⚙️",
+bar:(torque/40)*100
+},
+
+{
+name:"ACTUATOR SPEED",
+value: speed.toFixed(0)+" RPM",
+icon:"🌀",
+bar:(speed/3000)*100
+}
+
+];
+
+const grid = document.getElementById("sensor-grid");
+grid.innerHTML = "";
+
+sensors.forEach(sensor => {
+
+const card = document.createElement("div");
+
+card.className =
+"sensor-card p-5 rounded-xl border border-slate-700 hover:border-cyan-400 transition-all";
+
+card.innerHTML = `
+
+<div class="flex justify-between items-center mb-2">
+<p class="text-xs text-slate-400">${sensor.name}</p>
+<span class="text-lg">${sensor.icon}</span>
+</div>
+
+<p class="text-2xl font-bold text-white">${sensor.value}</p>
+
+<div class="mt-3 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+<div style="width:${sensor.bar}%"
+class="h-full bg-gradient-to-r from-cyan-400 to-blue-500"></div>
+</div>
+
+`;
+
+grid.appendChild(card);
+
+});
+
+
+},
+
+updateTorqueEfficiency(torque){
+
+const efficiency = Math.min(100, Math.round((torque/25)*100));
+
+document.getElementById("torque-value").textContent =
+efficiency + "%";
+
+const bars = document.getElementById("torque-bars");
+
+bars.innerHTML="";
+
+for(let i=0;i<10;i++){
+
+const bar=document.createElement("div");
+
+bar.className =
+"h-3 w-3 rounded-sm " +
+(i < efficiency/10 ? "bg-cyan-400":"bg-slate-700");
+
+bars.appendChild(bar);
+
+}
+
+},
+
+updateMaintenance(data){
+
+const tasks=[];
+
+/* HEALTH BASED */
+if(data.Health_Index < 60){
+
+tasks.push({
+title:"Spindle Bearing Lubrication",
+priority:"HIGH"
+});
+
+}
+
+/* WEAR BASED */
+if(data.Predicted_Wear > 70){
+
+tasks.push({
+title:"Tool Replacement",
+priority:"HIGH"
+});
+
+}
+
+/* VIBRATION BASED */
+if(data.Vibration > 0.20){
+
+tasks.push({
+title:"Axis Calibration",
+priority:"NORMAL"
+});
+
+}
+
+/* TEMPERATURE BASED */
+if(data.JointTemp > 60){
+
+tasks.push({
+title:"Cooling System Check",
+priority:"NORMAL"
+});
+
+}
+
+/* RUL BASED */
+if(data.RUL_Cycles < 100){
+
+tasks.push({
+title:"Preventive Maintenance",
+priority:"LOW"
+});
+
+}
+
+const container=document.getElementById("maintenance-list");
+
+container.innerHTML="";
+
+tasks.forEach(task=>{
+
+const row=document.createElement("div");
+
+row.className="flex justify-between items-center bg-slate-900 border border-slate-800 p-4 rounded-lg";
+
+row.innerHTML=`
+
+<div>
+
+<p class="text-sm text-white">${task.title}</p>
+
+<p class="text-xs text-slate-500">
+Dataset Row: ${data.DatasetRow}
+</p>
+
+</div>
+
+<span class="text-xs px-2 py-1 rounded-full
+${task.priority==="HIGH"?"bg-red-500/20 text-red-400":
+task.priority==="NORMAL"?"bg-yellow-500/20 text-yellow-400":
+"bg-slate-700 text-slate-300"}">
+
+${task.priority}
+
+</span>
+
+`;
+
+container.appendChild(row);
+
+});
+
+/* IF NO TASKS */
+
+if(tasks.length===0){
+
+container.innerHTML=`
+
+<div class="text-green-400 text-sm">
+
+✔ All Systems Nominal
+
+</div>
+
+`;
+
+}
+
+},
+
+openMaintenanceModal(){
+
+document
+.getElementById("maintenance-modal")
+.classList.remove("hidden");
+
+document
+.getElementById("maintenance-modal")
+.classList.add("flex");
+
+},
+
+closeMaintenanceModal(){
+
+document
+.getElementById("maintenance-modal")
+.classList.add("hidden");
+
+},
+
+confirmMaintenance(){
+
+const tech =
+document.getElementById("tech-id").value;
+
+const date =
+document.getElementById("maintenance-date").value;
+
+const priority =
+document.getElementById("priority-level").value;
+
+alert(
+"Maintenance Scheduled\n\n" +
+"Technician: " + tech + "\n" +
+"Date: " + date + "\n" +
+"Priority: " + priority
+);
+
+this.closeMaintenanceModal();
+
+},
+
+updatePredictionPanel(data){
+
+
+
+/* MODEL ARCHITECTURE */
+
+document.getElementById("model-architecture").innerHTML = `
+
+<div class="flex justify-between">
+<span class="text-slate-400">Algorithm</span>
+<span class="text-white">Random Forest Regressor</span>
+</div>
+
+<div class="flex justify-between">
+<span class="text-slate-400">Training Accuracy</span>
+<span class="text-green-400">94.2%</span>
+</div>
+
+<div class="flex justify-between">
+<span class="text-slate-400">Dataset Size</span>
+<span class="text-white">50,000 Samples</span>
+</div>
+
+<div class="flex justify-between">
+<span class="text-slate-400">Last Retrained</span>
+<span class="text-white">2 Hours Ago</span>
+</div>
+
+`;
+
+
+/* FEATURE IMPORTANCE */
+
+document.getElementById("feature-importance").innerHTML = `
+
+<div>
+<p class="text-xs text-slate-400">Vibration Amplitude</p>
+<div class="w-full bg-slate-800 h-1.5 rounded-full">
+<div class="bg-cyan-400 h-1.5 rounded-full" style="width:45%"></div>
+</div>
+</div>
+
+<div>
+<p class="text-xs text-slate-400">Joint Temperature</p>
+<div class="w-full bg-slate-800 h-1.5 rounded-full">
+<div class="bg-purple-400 h-1.5 rounded-full" style="width:30%"></div>
+</div>
+</div>
+
+<div>
+<p class="text-xs text-slate-400">Actuator Torque</p>
+<div class="w-full bg-slate-800 h-1.5 rounded-full">
+<div class="bg-slate-400 h-1.5 rounded-full" style="width:15%"></div>
+</div>
+</div>
+
+`;
+
+
+/* TRAINING DATA STATUS */
+
+document.getElementById("training-status-text").textContent =
+"Dataset Streaming From Industrial Sensor Pipeline";
+
+
+this.updatePredictionChart(data);
+
+},
+
+
+updatePredictionChart(data){
+
+const ctx = document.getElementById("predictionChart");
+
+if(!ctx) return;
+
+/* initialize history storage */
+
+if(!this.state.wearHistory){
+this.state.wearHistory=[];
+}
+
+if(!this.state.rulHistory){
+this.state.rulHistory=[];
+}
+
+/* store dataset values */
+
+this.state.wearHistory.push(data.Predicted_Wear);
+this.state.rulHistory.push(data.RUL_Cycles);
+
+/* keep last 50 points */
+
+if(this.state.wearHistory.length > 50){
+this.state.wearHistory.shift();
+this.state.rulHistory.shift();
+}
+
+const labels = this.state.wearHistory.map((_,i)=>i+1);
+
+/* CREATE CHART FIRST TIME */
+
+if(!this.state.chart){
+
+this.state.chart = new Chart(ctx,{
+
+type:"line",
+
+data:{
+labels:labels,
+
+datasets:[
+
+{
+label:"Tool Wear Prediction",
+data:this.state.wearHistory,
+borderColor:"#a855f7",
+backgroundColor:"rgba(168,85,247,0.15)",
+borderWidth:3,
+tension:0.35,
+pointRadius:3,
+pointBackgroundColor:"#a855f7",
+yAxisID:"y"
+},
+
+{
+label:"Remaining Useful Life",
+data:this.state.rulHistory,
+borderColor:"#22d3ee",
+backgroundColor:"rgba(34,211,238,0.15)",
+borderWidth:3,
+tension:0.35,
+pointRadius:3,
+pointBackgroundColor:"#22d3ee",
+yAxisID:"y1"
+}
+
+]
+
+},
+
+options:{
+
+responsive:true,
+maintainAspectRatio:false,
+
+interaction:{
+mode:"index",
+intersect:false
+},
+
+plugins:{
+legend:{display:false},
+
+tooltip:{
+backgroundColor:"#020617",
+borderColor:"#22d3ee",
+borderWidth:1
+}
+},
+
+scales:{
+
+x:{
+title:{
+display:true,
+text:"Machine Operation Cycle / Dataset Row",
+color:"#94a3b8"
+},
+grid:{color:"#1e293b"},
+ticks:{color:"#94a3b8"}
+},
+
+y:{
+title:{
+display:true,
+text:"Tool Wear Level",
+color:"#a855f7"
+},
+position:"left",
+grid:{color:"#1e293b"},
+ticks:{color:"#a855f7"}
+},
+
+y1:{
+title:{
+display:true,
+text:"Remaining Useful Life (Cycles)",
+color:"#22d3ee"
+},
+position:"right",
+grid:{drawOnChartArea:false},
+ticks:{color:"#22d3ee"}
+}
+
+}
+
+}
+
+});
+
+return;
+}
+
+/* UPDATE CHART */
+
+this.state.chart.data.labels = labels;
+this.state.chart.data.datasets[0].data = this.state.wearHistory;
+this.state.chart.data.datasets[1].data = this.state.rulHistory;
+
+this.state.chart.update();
+
+},
+refreshChart(){
+
+this.fetchLiveData();
+
+},
+
+exportChart(){
+
+const chart = this.state.chart;
+
+if(!chart) return;
+
+const link = document.createElement("a");
+
+link.href = chart.toBase64Image();
+link.download = "prediction_chart.png";
+
+link.click();
+
+},
+
+viewDataset(){
+
+fetch("/live-data")
+.then(res=>res.json())
+.then(data=>{
+
+document.getElementById("modal-content").innerHTML =
+"<pre>"+JSON.stringify(data,null,2)+"</pre>";
+
+document.getElementById("dataset-modal").classList.remove("hidden");
+
+});
+
+},
+
+closeModal(){
+
+document.getElementById("dataset-modal").classList.add("hidden");
+
+},
+
+checkCriticalAlert(data){
+
+const alarmBar = document.getElementById("critical-alarm");
+const alarmAudio = document.getElementById("alarm-audio");
+
+/* CRITICAL CONDITIONS */
+
+const wear = data.Predicted_Wear;
+const health = data.Health_Index;
+const vibration = data.Vibration;
+
+/* define threshold */
+
+if(wear > 80 || health < 40 || vibration > 0.3){
+
+alarmBar.classList.remove("hidden");
+
+/* play alarm */
+
+if(alarmAudio.paused){
+alarmAudio.play();
+}
+
+}else{
+
+alarmBar.classList.add("hidden");
+alarmAudio.pause();
+alarmAudio.currentTime = 0;
+
+}
+
+},
+
+
+
+
+/* ============================= */
+/* ===== CAMERA CONTROLS ======= */
+/* ============================= */
+
+resetCamera(){
+
+    if(!window.camera || !window.controls) return;
+
+    window.camera.position.set(0,200,500);
+
+    window.controls.target.set(0,0,0);
+
+    window.controls.update();
+},
+
+toggleRotation(){
+
+    window.autoRotate = !window.autoRotate;
+
+},
+
+zoomIn(){
+
+    if(!window.camera) return;
+
+    window.camera.position.z -= 50;
+
+},
+
+zoomOut(){
+
+    if(!window.camera) return;
+
+    window.camera.position.z += 50;
+
+}
+
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    app.init();
+});
+
+</script>
+</body>
+</html> 

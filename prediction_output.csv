@@ -1,0 +1,2 @@
+Cycle,Predicted_Wear,Adjusted_Wear_Rate,RUL_Cycles,Health_Index,System_State,Risk_Level,Acceleration_Factor
+2000,76.17544645676443,0.026028550121591297,348,23.824553543235567,CRITICAL,HIGH,1.028298695963117
